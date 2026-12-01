@@ -1,0 +1,48 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# ===== PyInstaller / 打包产物 =====
+build/app/
+build/Output/
+build/*.log
+dist/
+release/
+*.spec.bak
+
+# ===== 自测产物 =====
+smoke_*/
+selftest*/
+*_test_out/
+full_test.log
+
+# ===== 系统杂项 =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ===== 运营资料（激活码等，勿提交） =====
+docs/激活码*
+
+# ===== Windows 保留设备名误创建文件 =====
+nul
+con
+aux
+prn
+
+# ===== 自测/调试产物（tools 下临时文件）=====
+tools/full_out/
+tools/_perf_out/
+tools/_smk*/
+tools/_*_sheet_*.png
+tools/*.log
+_*_sheet_*.png
+_smk*/
+tools/_*/
+tools/_backup_test.zip
+_fresh_smoke/
+tools/_*.png

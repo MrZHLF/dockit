@@ -1,0 +1,337 @@
+# -*- coding: utf-8 -*-
+"""欢迎页：软件启动首屏。浅色清新设计，品牌展示 + 功能网格 + 公众号二维码 + 进入按钮。
+paintEvent 绘制渐变背景，全屏无侧栏。"""
+import os
+
+from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import (QBrush, QColor, QFont, QLinearGradient, QPainter, QPixmap)
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+
+from app.core.config import Config
+from app.version import APP_NAME, APP_VERSION
+
+TECH = "PySide6 (Qt 6) · PyAV (FFmpeg) · RapidOCR (ONNX) · python-docx · PyMuPDF · Pillow · pypinyin · jieba"
+
+QR_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))), "assets", "oa_qrcode.jpg")
+
+FEATURES = [
+    ("📄", "#2E6BE6", "文档转换", "Word / PDF / Excel\n全格式互转，一键搞定"),
+    ("🖼", "#EC4899", "图像处理", "证件照换底\nEXIF 清除 · 水印"),
+    ("🎬", "#F97316", "音视频", "视频剪辑 · 倍速\nGIF · 提取音频"),
+    ("📚", "#8B5CF6", "学习教育", "口算卷 · 字帖\n默写卷 · 错题本"),
+    ("⏱", "#10B981", "效率工具", "计算器 · 决策转盘\n单位换算 · 密码"),
+    ("💻", "#6366F1", "开发调试", "接口调试 · JSON\n正则 · 代码格式化"),
+]
+
+
+def _font(px, bold=False):
+    f = QFont("Microsoft YaHei")
+    f.setPixelSize(px)
+    f.setBold(bold)
+    return f
+
+
+class WelcomePage(QWidget):
+    """欢迎页：浅色清新设计，paintEvent 绘制渐变背景"""
+
+    def __init__(self, win=None):
+        super().__init__()
+        self.win = win
+
+        # 内容包在滚动区里：欢迎页不再把窗口最小宽高顶到 ~1054x689
+        #（用户反馈"窗口只能上下拖，不能左右拖"的根因——
+        #  小屏/缩放屏上页面最小宽 ≥ 屏宽，横向就永远拖不动了）
+        from PySide6.QtWidgets import QScrollArea
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        content = QWidget()
+        content.setStyleSheet("background:transparent;")
+        root = QHBoxLayout(content)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QScrollArea.NoFrame)
+        sc.setStyleSheet(
+            "QScrollArea{background:transparent;}"
+            "QScrollArea>QWidget>QWidget{background:transparent;}")
+        sc.setWidget(content)
+        outer.addWidget(sc)
+
+        # ================= 左 60%：品牌 + 功能 =================
+        left = QWidget()
+        left.setMaximumWidth(720)
+        left.setStyleSheet("background:transparent;")
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(56, 48, 36, 36)
+        ll.setSpacing(0)
+
+        # 品牌名
+        brand = QLabel(APP_NAME)
+        brand.setStyleSheet(
+            "color:#1a1a2e;font-size:36px;font-weight:900;"
+            "letter-spacing:2px;background:transparent;")
+        ll.addWidget(brand)
+        ver = QLabel(f"v{APP_VERSION} · 本地离线工具箱 · 构建日期 {__import__('app.version', fromlist=['BUILD_DATE']).BUILD_DATE}")
+        ver.setStyleSheet("color:#64748B;font-size:13px;background:transparent;")
+        ll.addWidget(ver)
+        ll.addSpacing(24)
+
+        # 免费开源声明
+        badge_row = QHBoxLayout()
+        badge_row.setSpacing(8)
+        for txt, color in (("✓ 完全免费", "#10B981"), ("✓ 开源项目", "#3B82F6"),
+                           ("✓ 不限次数", "#F59E0B"), ("✓ 离线运行", "#8B5CF6")):
+            b = QLabel(txt)
+            b.setStyleSheet(
+                f"background:{color}18;border:1px solid {color}30;"
+                f"border-radius:16px;padding:5px 16px;"
+                f"color:{color};font-size:13px;font-weight:700;background-clip:content;")
+            badge_row.addWidget(b)
+        badge_row.addStretch(1)
+        ll.addLayout(badge_row)
+        ll.addSpacing(28)
+
+        # 功能网格
+        gt = QLabel("核 心 功 能")
+        gt.setStyleSheet(
+            "color:#94A3B8;font-size:11px;font-weight:700;"
+            "letter-spacing:3px;background:transparent;")
+        ll.addWidget(gt)
+        ll.addSpacing(10)
+
+        grid_holder = QFrame()
+        grid_holder.setStyleSheet("background:transparent;")
+        grid = QGridLayout(grid_holder)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(8)
+        for idx, (icon, color, title, desc) in enumerate(FEATURES):
+            cell = QFrame()
+            cell.setStyleSheet(
+                f"background:white;border:1px solid #E8ECF1;border-radius:14px;")
+            cell.setFixedSize(168, 112)
+            cell.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            cl = QVBoxLayout(cell)
+            cl.setContentsMargins(12, 10, 12, 10)
+            cl.setSpacing(4)
+            ic = QLabel(icon)
+            ic.setFixedSize(36, 36)
+            ic.setAlignment(Qt.AlignCenter)
+            ic.setStyleSheet(
+                f"background:{color}15;border-radius:10px;"
+                f"font-size:19px;color:{color};")
+            cl.addWidget(ic)
+            tt = QLabel(title)
+            tt.setStyleSheet("color:#1E293B;font-size:13px;font-weight:700;background:transparent;")
+            cl.addWidget(tt)
+            dd = QLabel(desc.split("\n")[0])
+            dd.setStyleSheet("color:#94A3B8;font-size:10.5px;background:transparent;")
+            dd.setWordWrap(True)
+            cl.addWidget(dd)
+            grid.addWidget(cell, idx // 3, idx % 3)   # 3 列网格
+        ll.addWidget(grid_holder)
+        ll.addSpacing(16)
+
+        # 为什么选择 DocKit
+        why_t = QLabel("为 什 么 选 择 DocKit")
+        why_t.setStyleSheet(
+            "color:#94A3B8;font-size:11px;font-weight:700;"
+            "letter-spacing:3px;background:transparent;")
+        ll.addWidget(why_t)
+        ll.addSpacing(10)
+        whys = [
+            ("🔒", "隐私安全", "全部离线运行，文件永不上传"),
+            ("⚡", "简单高效", "拖拽即用，三步完成处理"),
+            ("🎁", "完全免费", "开源项目，无广告无套路"),
+        ]
+        why_row = QHBoxLayout()
+        why_row.setSpacing(8)
+        for icon, title, desc in whys:
+            cell = QFrame()
+            cell.setStyleSheet(
+                "background:rgba(46,107,230,0.05);border-radius:10px;")
+            wl2 = QHBoxLayout(cell)
+            wl2.setContentsMargins(12, 8, 12, 8)
+            wl2.setSpacing(8)
+            ic = QLabel(icon)
+            ic.setStyleSheet("font-size:18px;background:transparent;")
+            wl2.addWidget(ic)
+            tc = QVBoxLayout()
+            tc.setSpacing(1)
+            t2 = QLabel(title)
+            t2.setStyleSheet(
+                "color:#1E293B;font-size:12.5px;font-weight:700;background:transparent;")
+            tc.addWidget(t2)
+            d2 = QLabel(desc)
+            d2.setStyleSheet(
+                "color:#64748B;font-size:10.5px;background:transparent;")
+            tc.addWidget(d2)
+            wl2.addLayout(tc, 1)
+            why_row.addWidget(cell, 1)
+        ll.addLayout(why_row)
+        ll.addSpacing(14)
+
+        ll.addSpacing(8)
+        tech = QLabel(f"技术栈　{TECH}")
+        tech.setStyleSheet("color:#CBD5E1;font-size:11px;background:transparent;")
+        tech.setWordWrap(True)
+        ll.addWidget(tech)
+        ll.addStretch(1)
+        cp = QLabel("© 2024–2026 DocKit · MIT 开源协议 · 诗词数据来自 chinese-poetry (MIT)")
+        cp.setStyleSheet("color:#CBD5E1;font-size:10.5px;background:transparent;")
+        ll.addWidget(cp)
+        root.addWidget(left, 0)
+
+        # ================= 右 40%：二维码 + 进入 =================
+        right = QFrame()
+        right.setMinimumWidth(360)
+        right.setMaximumWidth(420)
+        right.setStyleSheet(
+            "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,"
+            "stop:0,#667EEA,stop:1,#764BA2);border-radius:0;")
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(28, 48, 28, 32)
+        rl.setSpacing(0)
+        root.addWidget(right, 1)   # 右面板加入根布局
+
+        # 标题
+        r_title = QLabel("开始使用")
+        r_title.setStyleSheet(
+            "color:white;font-size:22px;font-weight:900;background:transparent;")
+        r_title.setAlignment(Qt.AlignCenter)
+        rl.addWidget(r_title)
+        rl.addSpacing(6)
+        r_sub = QLabel("关注公众号 · 获取密钥 · 永久免费")
+        r_sub.setStyleSheet(
+            "color:rgba(255,255,255,0.7);font-size:12.5px;background:transparent;")
+        r_sub.setAlignment(Qt.AlignCenter)
+        rl.addWidget(r_sub)
+        rl.addSpacing(24)
+
+        # 分割线
+        line = QFrame()
+        line.setFixedHeight(1)
+        line.setStyleSheet("background:rgba(255,255,255,0.15);")
+        rl.addWidget(line)
+        rl.addSpacing(16)
+
+        # 二维码
+        qr_frame = QFrame()
+        qr_frame.setStyleSheet("background:white;border-radius:16px;")
+        qr_frame.setFixedSize(200, 230)
+        qr_l = QVBoxLayout(qr_frame)
+        qr_l.setContentsMargins(12, 12, 12, 12)
+        qr_l.setAlignment(Qt.AlignCenter)
+        qr_label = QLabel()
+        qr_label.setAlignment(Qt.AlignCenter)
+        if os.path.exists(QR_PATH):
+            qr_pm = QPixmap(QR_PATH).scaled(170, 170, Qt.KeepAspectRatio,
+                                            Qt.SmoothTransformation)
+            qr_label.setPixmap(qr_pm)
+        else:
+            qr_label.setText("二维码\n加载失败")
+            qr_label.setAlignment(Qt.AlignCenter)
+            qr_label.setStyleSheet("color:#999;font-size:12px;")
+        qr_l.addWidget(qr_label)
+        qr_t = QLabel("微信扫码关注公众号")
+        qr_t.setAlignment(Qt.AlignCenter)
+        qr_t.setStyleSheet("color:#666;font-size:11px;")
+        qr_l.addWidget(qr_t)
+        # 居中
+        qr_holder = QHBoxLayout()
+        qr_holder.addStretch(1)
+        qr_holder.addWidget(qr_frame)
+        qr_holder.addStretch(1)
+        rl.addLayout(qr_holder)
+        rl.addSpacing(16)
+
+        # 公众号引导文案
+        guide = QLabel("微信扫码关注公众号，获取使用帮助")
+        guide.setAlignment(Qt.AlignCenter)
+        guide.setStyleSheet(
+            "color:rgba(255,255,255,0.75);font-size:12.5px;"
+            "line-height:1.6;background:transparent;")
+        rl.addWidget(guide)
+        rl.addSpacing(16)
+
+        # 大按钮：进入工具箱（最醒目）
+        enter_btn = QPushButton("开始使用工具箱  →")
+        enter_btn.setFixedHeight(64)
+        enter_btn.setCursor(Qt.PointingHandCursor)
+        enter_btn.setStyleSheet(
+            "QPushButton {"
+            "  background: qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+            "  stop:0,#FFB020, stop:1,#F97316);"
+            "  color: white; border: 2px solid #FFD54F; border-radius: 16px;"
+            "  font-size: 19px; font-weight: 900; letter-spacing: 3px;"
+            "}"
+            "QPushButton:hover {"
+            "  background: qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+            "  stop:0,#FFC933, stop:1,#FB923C);"
+            "}"
+            "QPushButton:pressed {"
+            "  background: #E65100;"
+            "}")
+        rl.addWidget(enter_btn)
+        sub_hint = QLabel("50 个工具 · 全部免费 · 无需激活即可使用")
+        sub_hint.setAlignment(Qt.AlignCenter)
+        sub_hint.setStyleSheet(
+            "color:rgba(255,255,255,0.55);font-size:11px;background:transparent;"
+            "padding-top:6px;")
+        rl.addWidget(sub_hint)
+        rl.addStretch(1)
+
+        # 信号
+        enter_btn.clicked.connect(self._enter)
+
+    # ---------------- 渐变背景 ----------------
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        w, h = self.width(), self.height()
+        grad = QLinearGradient(0, 0, 0, h)
+        grad.setColorAt(0, QColor("#F0F4F8"))
+        grad.setColorAt(0.5, QColor("#E8EEF4"))
+        grad.setColorAt(1, QColor("#E2E8F0"))
+        p.fillRect(self.rect(), QBrush(grad))
+        # 右侧渐变紫底
+        right_w = int(w * 0.4)
+        r_grad = QLinearGradient(w - right_w, 0, w, h)
+        r_grad.setColorAt(0, QColor("#667EEA"))
+        r_grad.setColorAt(1, QColor("#764BA2"))
+        p.fillRect(w - right_w, 0, right_w, h, QBrush(r_grad))
+        # 装饰圆
+        p.setBrush(QColor(255, 255, 255, 15))
+        p.setPen(Qt.NoPen)
+        p.drawEllipse(int(w - right_w * 0.5), int(-60), 200, 200)
+        p.drawEllipse(int(w - 40), int(h * 0.55), 120, 120)
+        p.end()
+
+    # ---------------- 动作 ----------------
+    def _try_activate(self):
+        from app.core import license as lic
+        code = self.act_edit.text().strip()
+        if not code:
+            self.act_status.setText("请输入激活码")
+            self.act_status.setStyleSheet(
+                "color:#FBBF24;font-size:12px;background:transparent;")
+            return
+        if lic.activate(code):
+            self.act_status.setText("✓ 激活成功！")
+            self.act_status.setStyleSheet(
+                "color:#4ADE80;font-size:12px;font-weight:700;background:transparent;")
+            if self.win and hasattr(self.win, "toast"):
+                self.win.toast("激活成功！欢迎使用文档百宝箱", "success")
+        else:
+            self.act_status.setText("激活码无效，请关注公众号获取")
+            self.act_status.setStyleSheet(
+                "color:#FCA5A5;font-size:12px;background:transparent;")
+
+    def _enter(self):
+        if self.win:
+            self.win.navigate("home")
+            if hasattr(self.win, "toast"):
+                self.win.toast(f"欢迎使用{APP_NAME}！50 个工具全部免费", "success")
