@@ -154,14 +154,29 @@ D:/webtools/python/python.exe tools/publish_release.py
 
 ## 七、当前状态
 
-- **代码已支持** GitHub Release（`app/core/updater.py`），同时兼容原来的 JSON 清单写法
-- **错误提示已细化**：不再是笼统的「检查失败」，会明确告诉你是超时、404、没发 Release 还是地址填错
-- **更新源已清空**：之前残留的 `http://127.0.0.1:18934/VERSION.json`（本地测试地址）已移除，现在点检查更新会提示「未配置更新源」
-- **待你操作**：按第二节、第三节建仓库发 Release，然后第四节填地址
+**已完成（2026-12-01）**：
+
+| 项 | 状态 |
+|---|---|
+| 仓库 | `https://github.com/MrZHLF/dockit`（公开） |
+| 源码推送 | 236 个文件已推送至 `main` 分支 |
+| Release | `v1.71.0` 已发布，附件 `DocKit-Setup-1.71.0.exe`（172.4MB） |
+| 发布页 | https://github.com/MrZHLF/dockit/releases/tag/v1.71.0 |
+| 更新源配置 | 已写入 `https://github.com/MrZHLF/dockit`，实测提示「已是最新版本」 |
+| 自动更新接口 | 已验证可正确读到版本号与 exe 直链 |
+
+**踩过的坑（重要）**：
+
+1. **仓库为空时 Release 永远发不出去**。GitHub 的 Release 必须挂在一个 commit 上；如果仓库没有任何提交（`Git Repository is empty`），草稿 Release 的「Publish release」按钮会一直灰着。**先推代码，再发 Release。**
+2. **`git push` 可能被代理阻断**（报 `Empty reply from server` 或 `CONNECT tunnel failed, response 502`）。此时用 `tools/api_push.py` 走 GitHub Git Data API 推送，绕开 git 协议：
+   ```bash
+   D:/webtools/python/python.exe tools/api_push.py <你的token>
+   ```
+3. **Windows 保留设备名 `nul` 无法删除**。项目根目录若出现名为 `nul` 的文件（误创建），常规 `rm`、`Remove-Item`、`File.Delete` 都会失败。已在 `.gitignore` 中忽略它，Git 就不会再报 `short read while indexing nul`。
 
 ---
 
-## 八、附：如果以后想用自定义 JSON 清单
+## 九、附：如果以后想用自定义 JSON 清单
 
 不想用 GitHub，也可以自己托管一个 JSON 文件（放 OSS、又拍云、任何能给直链的地方）：
 

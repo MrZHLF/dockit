@@ -93,8 +93,15 @@ if __name__ == "__main__":
     w = MainWindow()
     w.resize(1280, 860)
     w.show()
-    for _ in range(20):
+
+    # 页面注册是 30ms 延迟初始化；快速机器上 20 次 processEvents 可能还没到点，
+    # 导致 nav("xxx") 因 _page_widgets 为空而 KeyError。等到 _late_done 再开测。
+    import time as _boot_time
+    for _ in range(100):
         app.processEvents()
+        if getattr(w, "_late_done", False):
+            break
+        _boot_time.sleep(0.01)
 
     import datetime as dt
     import shutil
@@ -955,6 +962,29 @@ if __name__ == "__main__":
         page._set_theme(0)   # 还原 auto
         for _ in range(5): app.processEvents()
         check("设置: 主题切换生效", dark is True)
+
+        # v1.71.1 回归：标题栏双击最大化/还原（点在标题文字上也要生效，
+        # 旧判断 childAt(pos) is titlebar 会漏判，导致最大化后退不出来）
+        from PySide6.QtCore import QEvent as _QE, QPointF as _QPF
+        _tb = w.titlebar
+        _pt = _tb.geometry().center() + _tb.pos()
+        if w.isMaximized():
+            w.showNormal(); app.processEvents()
+        def _dblclick(at):
+            _ev = __import__("PySide6.QtGui", fromlist=["QMouseEvent"]).QMouseEvent(
+                _QE.Type.MouseButtonDblClick, _QPF(at), Qt.LeftButton,
+                Qt.LeftButton, Qt.NoModifier)
+            w.mouseDoubleClickEvent(_ev)
+        _dblclick(_pt); app.processEvents()
+        _max_after_1 = w.isMaximized()
+        _blank = _tb.geometry().center() + _tb.pos()   # 最大化后的标题栏空白点
+        _dblclick(_blank); app.processEvents()
+        check("窗口: 标题栏双击最大化/还原", _max_after_1 and not w.isMaximized(),
+              f"after1={_max_after_1} after2={w.isMaximized()}")
+        # 窗口按钮区域不得触发双击切换
+        _b = w.btn_max; _bp = _b.geometry().center() + _tb.pos()
+        check("窗口: 标题栏按钮区不误判双击",
+              not w._is_on_titlebar(_bp) and w._is_on_titlebar(_blank))
     except Exception as e:
         check("设置", False, repr(e))
 
@@ -2168,8 +2198,10 @@ if __name__ == "__main__":
         while _t43.time() - _t0 < 0.8:
             app.processEvents(); time.sleep(0.02)
         check("空态: diff 有内容后切换", not _pg.diff_empty.isVisible() and _pg.result.isVisible())
-        _pg = nav("wordfreq"); app.processEvents()
-        check("空态: wordfreq 初始空态", _pg.wf_empty.isVisible() and not _pg.result.isVisible())
+        # 用全新实例验证初始空态（上面的词频用例已把缓存实例切到结果态）
+        from app.ui.pages.wordfreq import WordFreqPage as _WFP43
+        _pg = _WFP43()
+        check("空态: wordfreq 初始空态", not _pg.wf_empty.isHidden() and _pg.result.isHidden())
         _pg = nav("ocr"); app.processEvents()
         check("空态: ocr 初始空态", _pg.ocr_empty.isVisible() and not _pg.output.isVisible())
         _pg._show_result(True); app.processEvents()
@@ -2494,6 +2526,13 @@ if __name__ == "__main__":
         _light = sum(1 for y in range(0, 140, 6) for x in range(0, 130, 6)
                      if _corner.pixelColor(x, y).value() > 200)
         check("诗词: 分享卡右下角含二维码位", _light > 40, f"亮像素 {_light}")
+        # v1.71.3 回归：二维码白衬底不得压到内层装裱线框（原值到 868/1170，
+        # 越过内框右/下边 862/1162）。现在白底止于 ~854/1154，中间应有米色留白。
+        _gap_r = _card.pixelColor(859, 1094).name()   # 白底右边与内框右边之间
+        _gap_b = _card.pixelColor(794, 1159).name()   # 白底下边与内框下边之间
+        check("诗词: 分享卡二维码不压线框",
+              _gap_r != "#ffffff" and _gap_b != "#ffffff",
+              f"右缝 {_gap_r} 下缝 {_gap_b}")
         # 3) 贴图窗口：构建 + 置顶 + 拖动位移
         from app.ui.screenshot import pin_screenshot as _pin
         from PySide6.QtGui import QPixmap as _PM, QColor as _QC, QMouseEvent as _ME
@@ -2569,6 +2608,12 @@ if __name__ == "__main__":
     except Exception:
         check("v1.65.0 青蛙跳格", False, traceback.format_exc()[-300:])
 
+    # 安全隔离：分享包测试会 rmtree 作品夹。临时把 APPDATA 指到测试输出目录，
+    # data_dir() 读的就是它（doodle.py 顶层已绑定该函数，patch 模块属性无效），
+    # 这样保存/导出/导入/删除全落在 OUT 里，绝不碰用户真实作品（P1 隐患）
+    _real_appdata = os.environ.get("APPDATA")
+    os.environ["APPDATA"] = os.path.join(OUT, "_isolated_appdata")
+    os.makedirs(os.environ["APPDATA"], exist_ok=True)
     try:
         from PySide6.QtWidgets import QFileDialog as _FD52
         import zipfile as _zf52
@@ -2614,6 +2659,11 @@ if __name__ == "__main__":
 
     except Exception as e:
         check("v1.52.0 作品分享导出/导入", False, traceback.format_exc()[-300:])
+    finally:
+        if _real_appdata is None:
+            os.environ.pop("APPDATA", None)
+        else:
+            os.environ["APPDATA"] = _real_appdata
 
     print("\n===== 汇总 =====")
     print(f"通过 {len(RESULTS) - len(fails)} / {len(RESULTS)}")

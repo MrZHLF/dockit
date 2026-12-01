@@ -4,12 +4,12 @@
 ;   1. 先用 PyInstaller 打包：pyinstaller build/app.spec --noconfirm --clean
 ;   2. 安装 Inno Setup 6（https://jrsoftware.org/isinfo.php）
 ;   3. 用 Inno Setup 打开本文件，点击 Build → Compile
-;   4. 生成 build/Output/DocKit-Setup-1.71.0.exe
+;   4. 生成 build/Output/DocKit-Setup-1.71.3.exe
 ; ============================================================
 
 #define MyAppName "文档百宝箱"
 #define MyAppNameEn "DocKit"
-#define MyAppVersion "1.71.0"
+#define MyAppVersion "1.71.3"
 #define MyAppPublisher "DocKit Team"
 #define MyAppExeName "DocKit.exe"
 

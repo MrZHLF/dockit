@@ -54,8 +54,8 @@ class WordFreqPage(PageTemplate):
         self.summary.setVisible(False)
         l2.addWidget(self.summary)
         self.wf_empty = EmptyState("统计结果会显示在这里", [
-            "左侧粘贴文章、弹幕、评论或报告文本（可点「试一试」）",
-            "点「开始统计」，支持导出 CSV",
+            "在左侧粘贴文章、弹幕、评论或报告文本，也可以点「试一试」",
+            "选好分词模式和 TOP 数量，点「开始统计」即可看到词频表格，还能导出 CSV",
         ], icon="📊")
         l2.addWidget(self.wf_empty, 1)
         self.result = QPlainTextEdit()
@@ -144,6 +144,10 @@ class WordFreqPage(PageTemplate):
                  "-" * 44]
         for i, (word, cnt) in enumerate(counter.most_common(topn), 1):
             lines.append(f"{i:<6}{word:<20}{cnt:<8}{cnt / total * 100:.2f}%")
+        # 关键：统计完成后必须把空状态切到结果区，否则结果写在隐藏控件里，用户以为按钮没反应
+        self.wf_empty.setVisible(False)
+        self.summary.setVisible(True)
+        self.result.setVisible(True)
         self.result.setPlainText("\n".join(lines))
         han = len(re.findall(r"[\u4e00-\u9fff]", text))
         eng_words = len(re.findall(r"[A-Za-z]+", text))

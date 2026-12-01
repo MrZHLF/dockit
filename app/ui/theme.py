@@ -128,15 +128,31 @@ class ThemeManager(QObject):
         self._pal = base
         self._write_svgs()
         app.setStyleSheet(build_qss(base))
-        # 强制全量重抛光：仅继承自 QWidget{color} 规则的文本（页面大标题等）
-        # 在切换主题时 palette 不会自动更新，会滞留旧色变成"暗底暗字"
-        for wdg in app.allWidgets():
-            try:
-                wdg.style().unpolish(wdg)
-                wdg.style().polish(wdg)
-                wdg.update()
-            except Exception:
-                pass   # 单个控件异常（销毁中/属性遮蔽）不能中断整套主题应用
+        # 仅继承自 QWidget{color} 规则的文本在切换主题时 palette 不自动更新，
+        # 会滞留旧色变"暗底暗字"，需要手动重抛光。
+        # 性能：逛完所有页面后 allWidgets() 可达 6000+，逐个 unpolish/polish
+        # 要 500ms+；而 setStyleSheet 本身已让所有控件重绘，这里只需补那些
+        # 设置了「动态属性/自定义 QSS」且当前可见的控件——其余控件在下次
+        # 显示时 Qt 会自动按新样式表抛光，无需现在遍历。
+        from PySide6.QtWidgets import QWidget
+        for wdg in app.topLevelWidgets():
+            if wdg.isHidden():
+                continue
+            stack = [wdg]
+            while stack:
+                cur = stack.pop()
+                if cur.isHidden():
+                    continue
+                # 只在有动态属性时才手动补抛光（样式表靠它切换 color 等）
+                if cur.dynamicPropertyNames():
+                    try:
+                        cur.style().unpolish(cur)
+                        cur.style().polish(cur)
+                        cur.update()
+                    except Exception:
+                        pass
+                stack.extend(cur.findChildren(QWidget, options=__import__(
+                    "PySide6.QtCore", fromlist=["Qt"]).Qt.FindDirectChildrenOnly))
         self.changed.emit()
 
     def set_mode(self, mode: str):

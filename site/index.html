@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文档百宝箱 DocKit - 离线文档转换与效率工具箱</title>
+<meta name="description" content="51 个离线文档处理工具：Word/PDF 互转、OCR 识别、图片处理、字帖生成、口算练习卷。全部本地运行，文件不上传。">
+<link rel="icon" href="assets/icon_32.png">
+<style>
+  :root{
+    --blue:#2E6BE6; --blue-dark:#1E4FBF; --blue-tint:#EAF1FE;
+    --text:#1F2329; --text-sub:#5F6673; --text-dim:#9AA1AC;
+    --bg:#F7F9FC; --card:#FFFFFF; --border:#E4E8EF;
+    --green:#16A34A; --orange:#E8611C;
+    --radius:14px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+    color:var(--text); background:var(--bg); line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* ---------- 顶部 ---------- */
+  header{
+    background:var(--card); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:50;
+  }
+  .nav{
+    display:flex; align-items:center; gap:12px;
+    height:64px;
+  }
+  .nav img{width:34px;height:34px;border-radius:8px}
+  .nav .brand{font-size:17px;font-weight:600;letter-spacing:.2px}
+  .nav .spacer{flex:1}
+  .nav a{
+    color:var(--text-sub); text-decoration:none; font-size:14px;
+    padding:6px 12px; border-radius:8px; transition:.15s;
+  }
+  .nav a:hover{background:var(--blue-tint);color:var(--blue)}
+
+  /* ---------- 首屏 ---------- */
+  .hero{
+    padding:72px 0 56px; text-align:center;
+    background:linear-gradient(180deg,#FFFFFF 0%,var(--bg) 100%);
+  }
+  .hero .icon{
+    width:96px;height:96px;border-radius:22px;margin-bottom:24px;
+    box-shadow:0 8px 28px rgba(46,107,230,.22);
+  }
+  .hero h1{
+    font-size:38px; font-weight:700; letter-spacing:-.5px;
+    margin-bottom:14px; line-height:1.3;
+  }
+  .hero .sub{
+    font-size:17px; color:var(--text-sub); max-width:620px;
+    margin:0 auto 12px;
+  }
+  .hero .tags{
+    display:flex; justify-content:center; gap:10px; flex-wrap:wrap;
+    margin:22px 0 34px;
+  }
+  .tag{
+    font-size:13px; padding:5px 13px; border-radius:20px;
+    background:var(--blue-tint); color:var(--blue); font-weight:500;
+  }
+  .tag.green{background:#E8F7EE;color:#0F7B3F}
+
+  .download-box{
+    display:inline-flex; flex-direction:column; gap:10px;
+    align-items:center;
+  }
+  .btn{
+    display:inline-flex; align-items:center; gap:9px;
+    background:var(--blue); color:#fff; text-decoration:none;
+    font-size:16px; font-weight:600; padding:15px 38px;
+    border-radius:12px; transition:.18s;
+    box-shadow:0 4px 14px rgba(46,107,230,.3);
+  }
+  .btn:hover{background:var(--blue-dark);transform:translateY(-1px);box-shadow:0 6px 20px rgba(46,107,230,.36)}
+  .btn svg{width:19px;height:19px}
+  .meta{font-size:13px;color:var(--text-dim)}
+
+  /* ---------- 通用区块 ---------- */
+  section{padding:56px 0}
+  .sec-title{
+    font-size:24px; font-weight:600; margin-bottom:8px;
+    text-align:center; letter-spacing:-.2px;
+  }
+  .sec-sub{
+    text-align:center; color:var(--text-sub); font-size:15px;
+    margin-bottom:36px;
+  }
+
+  /* ---------- 功能场景 ---------- */
+  .scenes{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:18px;
+  }
+  .scene{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:22px 24px;
+    transition:.18s;
+  }
+  .scene:hover{border-color:#C9D8F5;box-shadow:0 4px 16px rgba(31,35,41,.06)}
+  .scene-head{
+    display:flex; align-items:center; gap:10px; margin-bottom:14px;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .scene h3{font-size:16px;font-weight:600}
+  .scene .count{
+    margin-left:auto; font-size:12px; color:var(--text-dim);
+    background:var(--bg); padding:2px 9px; border-radius:10px;
+  }
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{
+    font-size:12.5px; padding:4px 11px; border-radius:7px;
+    background:var(--bg); color:var(--text-sub); border:1px solid transparent;
+  }
+
+  /* ---------- 界面预览（纯 CSS 自绘） ---------- */
+  .preview{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); overflow:hidden;
+    box-shadow:0 10px 40px rgba(31,35,41,.08);
+  }
+  .pv-bar{
+    height:38px; background:#F1F3F7; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:7px; padding:0 14px;
+  }
+  .pv-dot{width:11px;height:11px;border-radius:50%}
+  .pv-body{display:flex;min-height:340px}
+  .pv-side{
+    width:186px; background:#FBFCFE; border-right:1px solid var(--border);
+    padding:14px 0; flex-shrink:0;
+  }
+  .pv-side-item{
+    display:flex; align-items:center; gap:8px;
+    padding:7px 16px; font-size:12.5px; color:var(--text-sub);
+  }
+  .pv-side-item.active{
+    background:var(--blue-tint); color:var(--blue); font-weight:500;
+    border-right:2px solid var(--blue);
+  }
+  .pv-side-item .sq{
+    width:14px;height:14px;border-radius:4px;background:#DDE4F0;flex-shrink:0;
+  }
+  .pv-side-item.active .sq{background:var(--blue)}
+  .pv-main{flex:1;padding:18px 20px;background:#fff}
+  .pv-hero{
+    background:linear-gradient(135deg,#2E6BE6,#4A85F0);
+    border-radius:11px; padding:20px 22px; color:#fff; margin-bottom:16px;
+  }
+  .pv-hero h4{font-size:16px;font-weight:600;margin-bottom:6px}
+  .pv-hero p{font-size:12px;opacity:.85}
+  .pv-stats{display:flex;gap:26px;margin-top:14px}
+  .pv-stat b{font-size:17px;display:block;line-height:1.2}
+  .pv-stat span{font-size:10.5px;opacity:.8}
+  .pv-row{
+    display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;
+  }
+  .pv-card{
+    flex:1; min-width:96px; border:1px solid var(--border);
+    border-radius:8px; padding:9px 11px; font-size:11.5px;
+    color:var(--text-sub); display:flex; align-items:center; gap:7px;
+  }
+  .pv-card .ic{
+    width:15px;height:15px;border-radius:4px;background:var(--blue-tint);
+    flex-shrink:0;
+  }
+  .pv-card.hl{border-color:#F0B27A;background:#FFF9F3}
+  .pv-card.hl .ic{background:#FADFC6}
+
+  /* ---------- 特性 ---------- */
+  .features{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+    gap:20px;
+  }
+  .feature{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:24px;
+  }
+  .feature .fi{
+    width:40px;height:40px;border-radius:10px;background:var(--blue-tint);
+    display:flex;align-items:center;justify-content:center;margin-bottom:14px;
+  }
+  .feature .fi svg{width:20px;height:20px;stroke:var(--blue);fill:none;stroke-width:1.8}
+  .feature h3{font-size:15px;font-weight:600;margin-bottom:6px}
+  .feature p{font-size:13.5px;color:var(--text-sub);line-height:1.65}
+
+  /* ---------- 安装步骤 ---------- */
+  .steps{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+    gap:20px; counter-reset:step;
+  }
+  .step{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:24px; position:relative;
+  }
+  .step::before{
+    counter-increment:step; content:counter(step);
+    position:absolute; top:-13px; left:24px;
+    width:28px;height:28px;border-radius:50%;
+    background:var(--blue); color:#fff; font-size:14px; font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .step h3{font-size:15px;font-weight:600;margin:8px 0 7px}
+  .step p{font-size:13.5px;color:var(--text-sub)}
+
+  /* ---------- 激活说明 ---------- */
+  .activate{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:32px;
+    display:flex; gap:36px; align-items:center; flex-wrap:wrap;
+  }
+  .activate .txt{flex:1;min-width:260px}
+  .activate h2{font-size:20px;font-weight:600;margin-bottom:12px}
+  .activate p{font-size:14px;color:var(--text-sub);margin-bottom:8px}
+  .activate code{
+    background:var(--blue-tint); color:var(--blue);
+    padding:2px 8px; border-radius:5px; font-size:13px;
+    font-family:ui-monospace,Consolas,monospace;
+  }
+  .qr{
+    width:150px;height:150px;border-radius:12px;
+    border:1px solid var(--border); padding:8px; background:#fff;
+    flex-shrink:0;
+  }
+  .qr img{width:100%;height:100%;object-fit:contain;display:block}
+  .qr-cap{font-size:12px;color:var(--text-dim);text-align:center;margin-top:8px}
+
+  /* ---------- FAQ ---------- */
+  details{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:10px; padding:16px 20px; margin-bottom:10px;
+  }
+  details[open]{border-color:#C9D8F5}
+  summary{
+    font-size:14.5px; font-weight:500; cursor:pointer;
+    list-style:none; display:flex; align-items:center;
+  }
+  summary::-webkit-details-marker{display:none}
+  summary::before{
+    content:"+"; margin-right:10px; color:var(--blue);
+    font-size:17px; font-weight:400; width:14px;
+  }
+  details[open] summary::before{content:"−"}
+  details p{
+    font-size:13.5px; color:var(--text-sub);
+    margin-top:10px; padding-left:24px;
+  }
+
+  /* ---------- 页脚 ---------- */
+  footer{
+    border-top:1px solid var(--border); background:var(--card);
+    padding:32px 0; text-align:center;
+  }
+  footer p{font-size:13px;color:var(--text-dim);margin-bottom:5px}
+  footer a{color:var(--text-sub);text-decoration:none}
+  footer a:hover{color:var(--blue)}
+
+  @media (max-width:720px){
+    .hero{padding:48px 0 40px}
+    .hero h1{font-size:27px}
+    .hero .sub{font-size:15px}
+    .pv-side{display:none}
+    section{padding:40px 0}
+    .activate{padding:24px;gap:24px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <img src="assets/icon_128.png" alt="文档百宝箱">
+    <span class="brand">文档百宝箱</span>
+    <span class="spacer"></span>
+    <a href="#features">功能</a>
+    <a href="#install">安装</a>
+    <a href="#faq">常见问题</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <img class="icon" src="assets/icon_256.png" alt="文档百宝箱图标">
+    <h1>文档百宝箱</h1>
+    <p class="sub">
+      51 个离线文档处理工具，覆盖文档转换、图片处理、教学辅助与开发调试。
+      全部在本机运行，文件不上传、不联网。
+    </p>
+    <div class="tags">
+      <span class="tag">Windows 10 / 11 64 位</span>
+      <span class="tag green">完全离线</span>
+      <span class="tag">免费使用</span>
+      <span class="tag">v1.71.3</span>
+    </div>
+    <div class="download-box">
+      <a class="btn" href="https://pan.quark.cn/s/1925917b6bc1" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        下载安装包
+      </a>
+      <span class="meta">夸克网盘 · 约 172 MB · 提取码 AYRt</span>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2 class="sec-title">七大场景，51 个工具</h2>
+    <p class="sec-sub">按使用场景分组，首页一键直达，也可 Ctrl+K 搜索</p>
+    <div class="scenes">
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#2E6BE6"></span>
+          <h3>文档办公</h3>
+          <span class="count">9 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">Word 转 PDF</span><span class="chip">PDF 转 Word</span>
+          <span class="chip">Office 转 PDF</span><span class="chip">PDF 工具箱</span>
+          <span class="chip">文字识别 OCR</span><span class="chip">Excel 工具</span>
+          <span class="chip">文件批量工具</span><span class="chip">文本转换</span>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#EC4899"></span>
+          <h3>图片与视频</h3>
+          <span class="count">7 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">图片工具</span><span class="chip">证件照工具</span>
+          <span class="chip">视频工具箱</span><span class="chip">画板</span>
+          <span class="chip">富文本编辑</span><span class="chip">二维码生成</span>
+          <span class="chip">截图工具</span>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#7B5BE6"></span>
+          <h3>文本处理</h3>
+          <span class="count">9 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">文本工具</span><span class="chip">文本百宝箱</span>
+          <span class="chip">词频统计</span><span class="chip">文本整理</span>
+          <span class="chip">汉字转拼音</span><span class="chip">古文竖排</span>
+          <span class="chip">文本打乱</span><span class="chip">文本对比</span>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#16A34A"></span>
+          <h3>教学家长</h3>
+          <span class="count">9 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">口算练习卷</span><span class="chip">字帖生成器</span>
+          <span class="chip">单词默写卷</span><span class="chip">涂鸦涂色本</span>
+          <span class="chip">错题本</span><span class="chip">诗词启蒙</span>
+          <span class="chip">随机点名</span><span class="chip">倒计时 / 秒表</span>
+          <span class="chip">今日时钟</span>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#E8611C"></span>
+          <h3>效率工具</h3>
+          <span class="count">8 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">计算器</span><span class="chip">单位换算</span>
+          <span class="chip">时间戳工具</span><span class="chip">日期计算器</span>
+          <span class="chip">决策转盘</span><span class="chip">密码生成器</span>
+          <span class="chip">UUID 与进制</span><span class="chip">二维码批量生成</span>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#0EA5E9"></span>
+          <h3>开发调试</h3>
+          <span class="count">8 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">接口调试</span><span class="chip">WebSocket 测试</span>
+          <span class="chip">JSON 工具</span><span class="chip">代码格式化</span>
+          <span class="chip">网络工具</span><span class="chip">正则测试</span>
+          <span class="chip">开发速查</span><span class="chip">颜色工具</span>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div class="scene-head">
+          <span class="dot" style="background:#D97706"></span>
+          <h3>休闲游戏</h3>
+          <span class="count">1 个</span>
+        </div>
+        <div class="chips">
+          <span class="chip">青蛙跳格</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section style="background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <h2 class="sec-title">界面预览</h2>
+    <p class="sec-sub">首页按场景分组，常用工具可收藏置顶</p>
+    <div class="preview">
+      <div class="pv-bar">
+        <span class="pv-dot" style="background:#FF5F57"></span>
+        <span class="pv-dot" style="background:#FEBC2E"></span>
+        <span class="pv-dot" style="background:#28C840"></span>
+      </div>
+      <div class="pv-body">
+        <div class="pv-side">
+          <div class="pv-side-item"><span class="sq"></span>搜索工具… (Ctrl+K)</div>
+          <div class="pv-side-item active"><span class="sq"></span>首页</div>
+          <div class="pv-side-item"><span class="sq"></span>文档办公</div>
+          <div class="pv-side-item"><span class="sq"></span>图片与视频</div>
+          <div class="pv-side-item"><span class="sq"></span>文本处理</div>
+          <div class="pv-side-item"><span class="sq"></span>教学家长</div>
+          <div class="pv-side-item"><span class="sq"></span>效率工具</div>
+          <div class="pv-side-item"><span class="sq"></span>开发调试</div>
+        </div>
+        <div class="pv-main">
+          <div class="pv-hero">
+            <h4>上午好，今天想处理点什么？</h4>
+            <p>文件处理全部在本地完成，不上传任何数据</p>
+            <div class="pv-stats">
+              <div class="pv-stat"><b>51</b><span>累计工具</span></div>
+              <div class="pv-stat"><b>7</b><span>场景分组</span></div>
+              <div class="pv-stat"><b>0</b><span>文件上传</span></div>
+            </div>
+          </div>
+          <div class="pv-row">
+            <div class="pv-card"><span class="ic"></span>Word 转 PDF</div>
+            <div class="pv-card"><span class="ic"></span>PDF 转 Word</div>
+            <div class="pv-card"><span class="ic"></span>PDF 工具箱</div>
+          </div>
+          <div class="pv-row">
+            <div class="pv-card hl"><span class="ic"></span>文字识别 OCR</div>
+            <div class="pv-card"><span class="ic"></span>Excel 工具</div>
+            <div class="pv-card"><span class="ic"></span>图片工具</div>
+          </div>
+          <div class="pv-row">
+            <div class="pv-card"><span class="ic"></span>证件照工具</div>
+            <div class="pv-card"><span class="ic"></span>字帖生成器</div>
+            <div class="pv-card"><span class="ic"></span>口算练习卷</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="sec-title">为什么用它</h2>
+    <p class="sec-sub">不用装一堆软件，一个工具解决日常杂活</p>
+    <div class="features">
+      <div class="feature">
+        <div class="fi">
+          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h3>完全离线</h3>
+        <p>所有转换在本机完成，文件不上传、不联网。涉密文档也能放心处理。</p>
+      </div>
+      <div class="feature">
+        <div class="fi">
+          <svg viewBox="0 0 24 24"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+        </div>
+        <h3>一个顶一堆</h3>
+        <p>51 个工具集成在一个软件里，不用为每个小需求单独装一个程序。</p>
+      </div>
+      <div class="feature">
+        <div class="fi">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        </div>
+        <h3>快速找到</h3>
+        <p>按场景分组，Ctrl+K 全局搜索，常用工具可收藏置顶。</p>
+      </div>
+      <div class="feature">
+        <div class="fi">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16v12H4z"/><path d="M2 20h20"/></svg>
+        </div>
+        <h3>引擎降级</h3>
+        <p>Word 转 PDF 优先用本机 Office，其次 LibreOffice，都没有则用内置离线引擎。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install" style="background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <h2 class="sec-title">安装与激活</h2>
+    <p class="sec-sub">三步完成，首次使用需激活（免费）</p>
+    <div class="steps">
+      <div class="step">
+        <h3>下载安装包</h3>
+        <p>点击上方「下载安装包」，从网盘下载最新版 <code>DocKit-Setup-*.exe</code>（约 173 MB）。也可在下方「版本发布记录」里直接下载 GitHub Release 包。</p>
+      </div>
+      <div class="step">
+        <h3>双击安装</h3>
+        <p>双击运行，一路「下一步」即可。会自动创建桌面快捷方式，支持覆盖升级。</p>
+      </div>
+      <div class="step">
+        <h3>激活使用</h3>
+        <p>首次打开会弹出激活窗口。关注公众号回复「激活」获取激活码，粘贴进去即可，永久有效。</p>
+      </div>
+    </div>
+
+    <div class="activate" style="margin-top:32px">
+      <div class="txt">
+        <h2>关注公众号，两个关键词</h2>
+        <p>微信搜索并关注公众号「<strong>周郎画字</strong>」，然后：</p>
+        <p style="margin-top:14px">
+          <code>百宝箱</code> &nbsp;→&nbsp; 获取软件下载地址
+        </p>
+        <p>
+          <code>激活</code> &nbsp;→&nbsp; 获取激活码
+        </p>
+        <p style="margin-top:16px">
+          拿到激活码后，粘贴到软件的激活窗口，点「激活」即可，永久有效。
+        </p>
+        <p style="margin-top:14px;font-size:13px;color:var(--text-dim)">
+          激活免费、只需一次。激活状态保存在本机，重装系统后重新获取即可。
+        </p>
+      </div>
+      <div>
+        <div class="qr">
+          <img src="assets/oa_qrcode.jpg" alt="公众号二维码">
+        </div>
+        <div class="qr-cap">扫码关注公众号</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2 class="sec-title">常见问题</h2>
+    <p class="sec-sub">遇到问题先看这里</p>
+
+    <details>
+      <summary>软件要收费吗？</summary>
+      <p>完全免费。关注公众号只是为了获取激活码，不收取任何费用，也没有功能限制或试用期。</p>
+    </details>
+
+    <details>
+      <summary>怎么获取最新下载地址？</summary>
+      <p>关注公众号「周郎画字」，回复关键词 <code>百宝箱</code>，自动回复里就是最新版本的下载地址和提取码。发新版本后这个回复会同步更新。</p>
+    </details>
+
+    <details>
+      <summary>提示「激活码不正确」怎么办？</summary>
+      <p>确认激活码是 <code>DOCKIT-</code> 开头、共 16 位字符，不区分大小写。粘贴时注意不要带前后空格。如果还不行，重新给公众号发一次「激活」获取最新码。</p>
+    </details>
+
+    <details>
+      <summary>换电脑还能用吗？</summary>
+      <p>激活绑定本机。换电脑后需要重新给公众号发「激活」获取一次激活码，同样免费。</p>
+    </details>
+
+    <details>
+      <summary>网盘下载很慢怎么办？</summary>
+      <p>网盘非会员限速是正常现象。建议避开晚上高峰时段下载，或者稍后重试。文件约 172 MB，正常网络下几分钟可以下完。</p>
+    </details>
+
+    <details>
+      <summary>支持 Mac 或 32 位系统吗？</summary>
+      <p>目前仅支持 Windows 10 / 11 64 位系统。Mac 和 32 位系统暂不支持。</p>
+    </details>
+
+    <details>
+      <summary>文件会被上传到服务器吗？</summary>
+      <p>不会。所有文档转换、图片处理都在你的电脑本地完成，软件不会上传任何文件。只有「接口调试」和「网络工具」这两个开发工具会由你主动发起网络请求。</p>
+    </details>
+
+    <details>
+      <summary>怎么检查更新？</summary>
+      <p>打开软件 → 关于 → 点「检查更新」。发现新版本会提示下载安装，覆盖升级不会丢失个人数据。</p>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>文档百宝箱 DocKit · v1.71.3</p>
+    <p>
+      <a href="https://github.com/MrZHLF/dockit" target="_blank" rel="noopener">GitHub 项目主页</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/MrZHLF/dockit/releases" target="_blank" rel="noopener">版本发布记录</a>
+    </p>
+    <p style="margin-top:10px;font-size:12px">全部功能本地运行 · 文件不上传 · 免费使用</p>
+  </div>
+</footer>
+
+</body>
+</html>

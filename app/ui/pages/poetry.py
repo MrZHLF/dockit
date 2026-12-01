@@ -253,7 +253,11 @@ class PoetryPage(PageTemplate):
             qr = QImage(qr_path)
             if not qr.isNull():
                 qs = 104
-                qx, qy = W - 26 - qs - 14, H - 26 - qs - 12
+                # 定位在内层线框（38 ~ W-38 / H-38）内，四周留 16px 净空：
+                # 旧值按外框 26 算还再减 12~14，白衬底实际到 868/1170，
+                # 越过内框右/下边（862/1162）压住了装裱双线。
+                qx = W - 38 - 16 - qs
+                qy = H - 38 - 16 - qs
                 p.setBrush(QColor("#FFFFFF"))
                 p.setPen(QPen(QColor(0x8A, 0x7E, 0x66, 110), 1.2))
                 p.drawRoundedRect(QRectF(qx - 8, qy - 8, qs + 16, qs + 16), 10, 10)

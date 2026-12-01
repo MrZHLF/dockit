@@ -183,8 +183,15 @@ class TextPage(PageTemplate):
         lay.setSpacing(10)
         c = Card()
         l = c.layout_()
+        head = QHBoxLayout()
+        t = QLabel("文本清洗")
+        t.setObjectName("CardTitle")
+        head.addWidget(t)
+        head.addStretch(1)
+        head.addWidget(sample_btn(self._load_clean_example))
+        l.addLayout(head)
         self.clean_in = QPlainTextEdit()
-        self.clean_in.setPlaceholderText("粘贴需要清洗的文本…")
+        self.clean_in.setPlaceholderText("粘贴需要清洗的文本，或点右上角「试一试」…")
         self.clean_in.setMinimumHeight(150)
         l.addWidget(self.clean_in)
         opts = QHBoxLayout()
@@ -213,6 +220,7 @@ class TextPage(PageTemplate):
         l.addLayout(btns)
         self.clean_out = QPlainTextEdit()
         self.clean_out.setReadOnly(True)
+        self.clean_out.setPlaceholderText("清洗后的文本会显示在这里…")
         self.clean_out.setMinimumHeight(150)
         l.addWidget(self.clean_out)
         self.clean_err = QLabel("")
@@ -221,6 +229,15 @@ class TextPage(PageTemplate):
         lay.addWidget(c, 1)
         
         return w
+
+    def _load_clean_example(self):
+        """填入一段「脏」文本，方便直接看出清洗效果"""
+        self.clean_in.setPlainText(
+            "  欢迎使用 文档百宝箱！  \n"
+            "\n"
+            "  这里 可以  一键清理  多余空格、空行和重复行。  \n"
+            "ＡＢＣ　１２３　全角字符也能转半角。\n"
+            "  这里 可以  一键清理  多余空格、空行和重复行。  ")
 
     def _auto_clean(self):
         """勾选选项后立即应用（输入非空时）——用户不用再找「一键清洗」按钮"""
@@ -231,7 +248,9 @@ class TextPage(PageTemplate):
         try:
             self._clean_impl()
         except Exception as e:
-            self.clean_err.setText(f"清洗出错：{type(e).__name__}: {e}")
+            msg = f"清洗出错：{type(e).__name__}: {e}"
+            self.clean_err.setText(msg)
+            self.toast(msg, "error")
 
     def _clean_impl(self):
         opts = {"collapse_space": self.opt_collapse.isChecked(),
@@ -243,10 +262,15 @@ class TextPage(PageTemplate):
                 "sort_lines": self.opt_sort.isChecked(),
                 "number_lines": self.opt_number.isChecked()}
         src = self.clean_in.toPlainText()
+        if not src.strip():
+            self.clean_err.setText("请先在上方粘贴文本，或点「试一试」查看示例")
+            self.toast("请先输入需要清洗的文本", "warn")
+            return
         out = tu.clean_text(src, opts)
         self.clean_out.setPlainText(out)
         saved = len(src) - len(out)
         self.clean_err.setText(f"✓ 完成：{len(src):,} → {len(out):,} 字符（减少 {saved:,}）")
+        self.toast(f"已清洗：{len(src):,} → {len(out):,} 字符", "success")
 
     # ------------------------------------------------------------ 大小写与命名
     def _tab_case(self) -> QWidget:
